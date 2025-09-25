@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__sequential-thinking__sequentialthinking",
+      "Bash(npm install:*)",
+      "Bash(claude-flow --version)",
+      "Bash(claude-flow mcp:*)",
+      "mcp__mcp-installer__install_repo_mcp_server"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

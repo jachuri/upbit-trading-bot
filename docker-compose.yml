@@ -1,0 +1,130 @@
+version: '3.8'
+
+services:
+  # 백엔드 거래 엔진
+  trading-engine:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: upbit-trading-engine
+    restart: unless-stopped
+    ports:
+      - "3000:3000"  # FastAPI 서버
+      - "8080:8080"  # WebSocket 서버
+    environment:
+      - UPBIT_ACCESS_KEY=${UPBIT_ACCESS_KEY}
+      - UPBIT_SECRET_KEY=${UPBIT_SECRET_KEY}
+      - TRADING_MODE=${TRADING_MODE:-paper}
+      - APP_ENV=production
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config:/app/config
+    networks:
+      - upbit-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # 프론트엔드 대시보드
+  dashboard:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: upbit-dashboard
+    restart: unless-stopped
+    ports:
+      - "5173:5173"  # Qwik 개발 서버
+    environment:
+      - NODE_ENV=production
+      - VITE_API_URL=http://trading-engine:3000
+      - VITE_WS_URL=ws://trading-engine:8080
+    depends_on:
+      trading-engine:
+        condition: service_healthy
+    networks:
+      - upbit-network
+
+  # Redis (옵션 - 캐싱 및 세션 관리)
+  redis:
+    image: redis:7.2-alpine
+    container_name: upbit-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - upbit-network
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-upbit123}
+
+  # Nginx 리버스 프록시 (옵션)
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: upbit-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - trading-engine
+      - dashboard
+    networks:
+      - upbit-network
+
+  # 모니터링 - Prometheus (옵션)
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: upbit-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+    networks:
+      - upbit-network
+
+  # 모니터링 - Grafana (옵션)
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: upbit-grafana
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin123}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
+    depends_on:
+      - prometheus
+    networks:
+      - upbit-network
+
+networks:
+  upbit-network:
+    driver: bridge
+    name: upbit-scalping-network
+
+volumes:
+  redis-data:
+    name: upbit-redis-data
+  prometheus-data:
+    name: upbit-prometheus-data
+  grafana-data:
+    name: upbit-grafana-data

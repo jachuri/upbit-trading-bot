@@ -1,0 +1,22 @@
+{
+  "name": "업비트 자동투자봇 대시보드",
+  "short_name": "업비트봇",
+  "description": "실시간 업비트 자동투자 현황 모니터링 및 제어 대시보드",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3b82f6",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["finance", "productivity", "utilities"],
+  "lang": "ko",
+  "dir": "ltr",
+  "prefer_related_applications": false
+}
